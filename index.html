@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>You're Invited</title>
+
+  <!-- Google Fonts: Cormorant Garamond (serif) + Mrs Saint Delafield & Pinyon Script (handwritten) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Mrs+Saint+Delafield&family=Pinyon+Script&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* =========================================================================
+       1. DESIGN & POSITIONING VARIABLES
+       Adjust the --seal-* and --iris-* percentages below if your PNG cutouts
+       have extra transparent padding or need slight alignment tweaks.
+       ========================================================================= */
+    :root {
+      /* Palette */
+      --color-paper: #f7f4ec;
+      --color-purple: #593778;
+      --color-purple-dark: #43265d;
+      --color-gold: #d4af37;
+      --color-gold-light: #f0d77b;
+      --color-white: #ffffff;
+      --color-ink: #4a3b52;
+
+      /* Card sizing: ~80% width on mobile, max 480px on desktop, ~18:19 portrait ratio */
+      --card-width: clamp(288px, 80vw, 480px);
+      --card-aspect: 18 / 19;
+
+      /* Gold seal size & position relative to the card's top-center edge */
+      --seal-size: 19.5%;
+      --seal-top: 0%;
+      --seal-left: 50%;
+
+      /* Top-left iris size & position relative to the purple card */
+      --iris-tl-width: 150%;
+      --iris-tl-top: -57.5%;
+      --iris-tl-left: -60%;
+
+      /* Bottom-right iris size & position relative to the purple card */
+      --iris-br-width: 120%;
+      --iris-br-bottom: -59%;
+      --iris-br-right: -45%;
+    }
+
+    /* =========================================================================
+       2. RESET & BASE LAYOUT
+       ========================================================================= */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background-color: var(--color-paper);
+      color: var(--color-ink);
+      font-family: "Cormorant Garamond", Georgia, serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Lock scrolling until the user taps the seal to open */
+    html.is-locked,
+    body.is-locked {
+      overflow: hidden;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Full-screen cream paper background */
+    .paper-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-color: var(--color-paper);
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       3. LOADING & OPENING PROMPT OVERLAY
+       ========================================================================= */
+    .loader-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--color-paper);
+      transition: opacity 0.45s ease;
+    }
+
+    .loader-screen.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loader-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--color-gold);
+      opacity: 0.7;
+      animation: pulseHint 1.4s ease-in-out infinite;
+    }
+
+    /* "Tap to open" label positioned directly below the centered opening seal */
+    .tap-prompt {
+      position: fixed;
+      left: 50%;
+      top: calc(50% + (var(--card-width) * 0.13) + 14px);
+      transform: translateX(-50%);
+      z-index: 25;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(1rem, 3.8vw, 1.2rem);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-ink);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      white-space: nowrap;
+    }
+
+    .tap-prompt.is-visible {
+      opacity: 0.9;
+      pointer-events: auto;
+      animation: pulseText 2.4s ease-in-out infinite;
+    }
+
+    .tap-prompt.is-dismissed {
+      opacity: 0 !important;
+      transform: translateX(-50%) translateY(8px);
+      pointer-events: none;
+      animation: none;
+    }
+
+    /* Optional floating mute/unmute button (muted by default) */
+    .audio-toggle {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 30;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1.5px solid var(--color-gold);
+      background: rgba(89, 55, 120, 0.88);
+      color: var(--color-white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease, transform 0.25s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .audio-toggle.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .audio-toggle:active {
+      transform: scale(0.94);
+    }
+
+    .audio-toggle svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* =========================================================================
+       4. MAIN INVITATION STAGE (CARD + FLOWERS + SEAL)
+       ========================================================================= */
+    .page-wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      overflow-x: hidden;
+    }
+
+    .hero-section {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      /* Extra vertical room so top-left and bottom-right petals never clip */
+      padding-top: calc(var(--card-width) * 0.45);
+      padding-bottom: calc(var(--card-width) * 0.28);
+    }
+
+    /* Relative anchor box matching the exact dimensions of the purple card */
+    .card-stage {
+      position: relative;
+      width: var(--card-width);
+      aspect-ratio: var(--card-aspect);
+      margin: 0 auto;
+    }
+
+    /* --- FLOWERS (z-index: 1 — tucked behind the purple card edges) --- */
+    .iris-parallax {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .iris-parallax--tl {
+      width: var(--iris-tl-width);
+      top: var(--iris-tl-top);
+      left: var(--iris-tl-left);
+    }
+
+    .iris-parallax--br {
+      width: var(--iris-br-width);
+      bottom: var(--iris-br-bottom);
+      right: var(--iris-br-right);
+    }
+
+    /* Step 3: Entrance drift + rotation + fade */
+    .iris-entrance {
+      opacity: 0;
+      will-change: transform, opacity;
+      transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.95s ease;
+    }
+
+    .iris-parallax--tl .iris-entrance {
+      transform: translate3d(-28px, -28px, 0) rotate(-6deg);
+    }
+
+    .iris-parallax--br .iris-entrance {
+      transform: translate3d(28px, 28px, 0) rotate(6deg);
+    }
+
+    .iris-entrance.is-entered {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+
+    /* Step 5: Continuous slow floating/swaying loop (7.5s & 9s) */
+    .iris-sway img {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .iris-sway.is-floating--tl {
+      animation: floatTopLeft 8s ease-in-out infinite;
+    }
+
+    .iris-sway.is-floating--br {
+      animation: floatBottomRight 9.5s ease-in-out infinite;
+    }
+
+    /* --- PURPLE FABRIC CARD (z-index: 2) --- */
+    .invite-card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      background-color: var(--color-purple);
+      box-shadow: 0 14px 34px rgba(34, 18, 48, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15% 8% 10%;
+      color: var(--color-white);
+      overflow: hidden;
+
+      /* Initial hidden state below the viewport */
+      opacity: 0;
+      transform: translate3d(0, 85vh, 0);
+      will-change: transform, opacity;
+      transition:
+        transform 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.55s ease;
+    }
+
+    .invite-card.is-open {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* Inner fabric texture layer (zoomed slightly to crop any outer margin in card-purple.jpg) */
+    .card-fabric {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background-position: center;
+      background-size: 116% 152%;
+      background-repeat: no-repeat;
+      pointer-events: none;
+    }
+
+    /* --- GOLD SEAL (z-index: 3 — starts dead-center on screen, glides to top-center of card) --- */
+    .gold-seal {
+      position: absolute;
+      z-index: 3;
+      top: var(--seal-top);
+      left: var(--seal-left);
+      width: var(--seal-size);
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      will-change: transform, opacity;
+      opacity: 0;
+
+      /* --seal-dx and --seal-dy are calculated in JS so the seal starts centered on screen */
+      transform: translate3d(calc(-50% + var(--seal-dx, 0px)), calc(-52% + var(--seal-dy, 0px)), 0) scale(1.25);
+    }
+
+    .gold-seal.is-ready {
+      opacity: 1;
+      animation: sealPulse 2.4s ease-in-out infinite;
+    }
+
+    .gold-seal.is-gliding {
+      opacity: 1;
+      cursor: default;
+      animation: sealLiftAndGlide 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .gold-seal.is-pinned {
+      opacity: 1;
+      cursor: default;
+      animation: none;
+      transform: translate3d(-50%, -52%, 0) scale(1) rotate(0deg);
+    }
+
+    .gold-seal img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 10px rgba(28, 16, 38, 0.28));
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       5. INVITATION TYPOGRAPHY & LINE-BY-LINE REVEAL
+       ========================================================================= */
+    .card-content {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .text-reveal {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+      will-change: transform, opacity;
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.75s ease;
+    }
+
+    .text-reveal.is-visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* Small intro line */
+    .invite-kicker {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(0.88rem, 3.2vw, 1.15rem);
+      letter-spacing: 0.03em;
+      margin-bottom: 3%;
+    }
+
+    /* Large handwritten script title with left-to-right writing clip-path reveal */
+    .invite-title-wrap {
+      margin: 2% 0 5%;
+      padding: 4% 2%;
+      transform: rotate(-7deg);
+    }
+
+    .invite-title {
+      font-family: "Mrs Saint Delafield", "Pinyon Script", cursive;
+      font-weight: 400;
+      font-size: clamp(2.3rem, 9.2vw, 3.85rem);
+      line-height: 0.96;
+      color: var(--color-white);
+      text-shadow: 0 2px 10px rgba(26, 12, 40, 0.18);
+
+      /* Left-to-right handwriting reveal */
+      opacity: 0;
+      clip-path: inset(-15% 100% -15% -10%);
+      will-change: clip-path, opacity;
+      transition:
+        clip-path 1.25s cubic-bezier(0.25, 0.85, 0.35, 1),
+        opacity 0.35s ease;
+    }
+
+    .invite-title.is-visible {
+      opacity: 1;
+      clip-path: inset(-15% -10% -15% -10%);
+    }
+
+    /* Short message in Cormorant Garamond */
+    .invite-message {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(0.86rem, 3.15vw, 1.12rem);
+      line-height: 1.32;
+      max-width: 90%;
+      margin-bottom: 6%;
+    }
+
+    /* Bold uppercase date & time */
+    .invite-datetime {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(0.9rem, 3.35vw, 1.2rem);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-variant-numeric: lining-nums; /* Makes numbers full cap-height */
+      font-feature-settings: "lnum" 1;   /* Fallback for older mobile browsers */ 
+      margin-bottom: 2.2%;
+    }
+
+    /* Venue address */
+    .invite-address {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(0.84rem, 3.05vw, 1.08rem);
+      letter-spacing: 0.02em;
+    }
+
+    /* Subtle scroll cue after intro finishes */
+    .scroll-hint {
+      margin-top: calc(var(--card-width) * 0.27);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.88rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-ink);
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+      pointer-events: none;
+    }
+
+    .scroll-hint.is-visible {
+      opacity: 0.72;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .scroll-hint span {
+      display: inline-block;
+      animation: nudgeDown 2s ease-in-out infinite;
+    }
+
+    /* =========================================================================
+       6. SECOND SECTION (SCROLL-REVEAL LOCATION & CALENDAR ACTIONS)
+       ========================================================================= */
+    .location-section {
+      position: relative;
+      z-index: 2;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 24px 24px 88px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+
+      opacity: 0;
+      transform: translate3d(0, 26px, 0);
+      will-change: transform, opacity;
+      transition: opacity 0.85s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .location-section.is-hidden-before-open {
+      display: none;
+    }
+
+    .location-section.is-visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .location-heading {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 600;
+      font-size: clamp(1.6rem, 5.5vw, 2.15rem);
+      color: var(--color-ink);
+      letter-spacing: 0.02em;
+    }
+
+    /* Big Google Maps button: purple fill, gold border, white text */
+    .btn-maps {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 340px;
+      min-height: 56px;
+      padding: 15px 28px;
+      background: linear-gradient(145deg, var(--color-purple), var(--color-purple-dark));
+      border: 2px solid var(--color-gold);
+      border-radius: 10px;
+      color: var(--color-white);
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(1.08rem, 3.8vw, 1.25rem);
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      box-shadow:
+        0 10px 24px rgba(59, 32, 84, 0.22),
+        inset 0 0 0 1px rgba(240, 215, 123, 0.25);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .btn-maps:hover {
+      transform: translate3d(0, -2px, 0);
+    }
+
+    .btn-maps:active {
+      transform: translate3d(0, 1px, 0) scale(0.99);
+    }
+
+    /* Optional subtle "Add to Calendar" (.ics) button */
+    .btn-calendar {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(212, 175, 55, 0.85);
+      border-radius: 8px;
+      color: var(--color-ink);
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 600;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .btn-calendar:hover {
+      transform: translate3d(0, -1px, 0);
+    }
+
+    .btn-calendar:active {
+      transform: scale(0.98);
+    }
+
+    /* =========================================================================
+       7. KEYFRAME ANIMATIONS (TRANSFORM & OPACITY ONLY)
+       ========================================================================= */
+    @keyframes pulseHint {
+      0%, 100% {
+        transform: scale(0.92);
+        opacity: 0.55;
+      }
+      50% {
+        transform: scale(1.12);
+        opacity: 1;
+      }
+    }
+
+    @keyframes pulseText {
+      0%, 100% {
+        opacity: 0.65;
+        transform: translateX(-50%) translateY(0);
+      }
+      50% {
+        opacity: 1;
+        transform: translateX(-50%) translateY(-2px);
+      }
+    }
+
+    @keyframes sealPulse {
+      0%, 100% {
+        transform: translate3d(calc(-50% + var(--seal-dx, 0px)), calc(-52% + var(--seal-dy, 0px)), 0) scale(1.22);
+      }
+      50% {
+        transform: translate3d(calc(-50% + var(--seal-dx, 0px)), calc(-52% + var(--seal-dy, 0px)), 0) scale(1.32);
+      }
+    }
+
+    /* Step 2: Seal lifts up, rotates slightly, and glides to top-center of card */
+    @keyframes sealLiftAndGlide {
+      0% {
+        transform: translate3d(calc(-50% + var(--seal-dx, 0px)), calc(-52% + var(--seal-dy, 0px)), 0) scale(1.26) rotate(0deg);
+      }
+      24% {
+        transform: translate3d(calc(-50% + var(--seal-dx, 0px)), calc(-52% + var(--seal-dy, 0px) - 18px), 0) scale(1.38) rotate(-14deg);
+      }
+      100% {
+        transform: translate3d(-50%, -52%, 0) scale(1) rotate(0deg);
+      }
+    }
+
+    /* Step 5: Slow botanical floating/swaying loops (8s & 9.5s) */
+    @keyframes floatTopLeft {
+      0%, 100% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+      }
+      50% {
+        transform: translate3d(5px, -7px, 0) rotate(1.6deg);
+      }
+    }
+
+    @keyframes floatBottomRight {
+      0%, 100% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+      }
+      50% {
+        transform: translate3d(-5px, 6px, 0) rotate(-1.8deg);
+      }
+    }
+
+    @keyframes nudgeDown {
+      0%, 100% {
+        transform: translate3d(0, 0, 0);
+      }
+      50% {
+        transform: translate3d(0, 4px, 0);
+      }
+    }
+
+    /* =========================================================================
+       8. ACCESSIBILITY: PREFERS-REDUCED-MOTION
+       Skips intro animation and jumps immediately to final state.
+       ========================================================================= */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+
+      .invite-title {
+        clip-path: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="is-locked">
+  <!-- Full-screen paper texture -->
+  <div class="paper-bg" id="paperBg" aria-hidden="true"></div>
+
+  <!-- Minimal loading state while assets preload -->
+  <div class="loader-screen" id="loaderScreen" aria-label="Loading invitation">
+    <div class="loader-dot"></div>
+  </div>
+
+  <!-- Optional background audio + mute/unmute control (muted by default) -->
+  <audio id="bgMusic" loop preload="auto"></audio>
+  <button
+    type="button"
+    class="audio-toggle"
+    id="audioToggle"
+    aria-label="Unmute background music"
+    title="Toggle background music"
+  >
+    <!-- Muted icon shown by default -->
+    <svg id="iconMuted" viewBox="0 0 24 24" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <line x1="23" y1="9" x2="17" y2="15"></line>
+      <line x1="17" y1="9" x2="23" y2="15"></line>
+    </svg>
+    <!-- Unmuted icon -->
+    <svg id="iconUnmuted" viewBox="0 0 24 24" aria-hidden="true" style="display: none;">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+  </button>
+
+  <!-- Opening screen prompt below the centered gold seal -->
+  <button type="button" class="tap-prompt" id="tapPrompt">Tap to open</button>
+
+  <main class="page-wrapper">
+    <!-- SECTION 1: Hero Invitation Card -->
+    <section class="hero-section" aria-label="Invitation card">
+      <div class="card-stage" id="cardStage">
+        <!-- Top-left Iris (anchored behind card's top-left corner) -->
+        <div class="iris-parallax iris-parallax--tl" id="parallaxTopLeft" aria-hidden="true">
+          <div class="iris-entrance" id="entranceTopLeft">
+            <div class="iris-sway" id="swayTopLeft">
+              <img id="imgIrisTopLeft" alt="" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-right Iris (anchored behind card's bottom-right corner) -->
+        <div class="iris-parallax iris-parallax--br" id="parallaxBottomRight" aria-hidden="true">
+          <div class="iris-entrance" id="entranceBottomRight">
+            <div class="iris-sway" id="swayBottomRight">
+              <img id="imgIrisBottomRight" alt="" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Purple Fabric Card -->
+        <article class="invite-card" id="inviteCard">
+          <div class="card-fabric" id="cardFabric" aria-hidden="true"></div>
+
+          <div class="card-content">
+            <p class="invite-kicker text-reveal" id="lineKicker"></p>
+
+            <div class="invite-title-wrap">
+              <h1 class="invite-title" id="lineTitle"></h1>
+            </div>
+
+            <p class="invite-message text-reveal" id="lineMessage"></p>
+            <p class="invite-datetime text-reveal" id="lineDateTime"></p>
+            <p class="invite-address text-reveal" id="lineAddress"></p>
+          </div>
+        </article>
+
+        <!-- Gold Wax Seal (interactive trigger on opening screen, then pins to top-center of card) -->
+        <div
+          class="gold-seal"
+          id="goldSeal"
+          role="button"
+          tabindex="0"
+          aria-label="Open invitation"
+        >
+          <img id="imgGoldSeal" alt="Gold wax seal" />
+        </div>
+      </div>
+
+      <div class="scroll-hint" id="scrollHint" aria-hidden="true">
+        <div>Scroll for location</div>
+        <span>↓</span>
+      </div>
+    </section>
+
+    <!-- SECTION 2: Location & Calendar Actions (fades in on scroll) -->
+    <section
+      class="location-section is-hidden-before-open"
+      id="locationSection"
+      aria-labelledby="locationHeading"
+    >
+      <h2 class="location-heading" id="locationHeading">Join us at our home</h2>
+
+      <a
+        class="btn-maps"
+        id="mapsButton"
+        href="#"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span aria-hidden="true">📍</span>
+        <span>Open in Google Maps</span>
+      </a>
+
+      <button type="button" class="btn-calendar" id="calendarButton">
+        <span aria-hidden="true">📅</span>
+        <span>Add to Calendar</span>
+      </button>
+    </section>
+  </main>
+
+  <script>
+    /* =========================================================================
+       CONFIG — EDIT ALL TEXT, LINKS, IMAGE FILENAMES & CALENDAR DETAILS HERE
+       ========================================================================= */
+    const CONFIG = {
+      // 1. Invitation Text (supports \n for deliberate line breaks)
+      smallLine: "You're invited to",
+      eventName: "Banoth Nilayam Housewarming",
+      shortMessage: "Come as your favorite version of yourself, or someone else entirely",
+      dateTimeText: "20 DECEMBER 2026 \nat \n1200 HOURS",
+      address: "Our Residence • Directions below",
+
+      // 2. Second Section Heading & Google Maps URL
+      locationHeading: "Join us at our home",
+      googleMapsLink: "https://maps.app.goo.gl/K2USUXxz2HZjSs8K7",
+
+      // 3. Calendar (.ics) Event Details (used when guests click "Add to Calendar")
+      calendar: {
+        // Format: YYYY-MM-DDTHH:MM:SS (local time)
+        start: "2030-04-30T19:00:00",
+        end: "2030-04-30T22:00:00",
+        filename: "invitation.ics"
+      },
+
+      // 4. Image Filenames (relative to index.html)
+      images: {
+        paperBg: "bg-paper.jpg",
+        cardPurple: "card-purple.jpg",
+        goldSeal: "gold-seal.png",
+        irisTopLeft: "iris-top-left.png",
+        irisBottomRight: "iris-bottom-right.png"
+      },
+
+      // 5. Optional Background Music (e.g., "music.mp3" in the same folder; leave "" if unused)
+      musicSrc: "audio_file.mp3"
+    };
+
+    /* =========================================================================
+       APPLICATION LOGIC
+       ========================================================================= */
+    (function () {
+      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      // DOM References
+      const loaderScreen = document.getElementById("loaderScreen");
+      const paperBg = document.getElementById("paperBg");
+      const cardFabric = document.getElementById("cardFabric");
+      const cardStage = document.getElementById("cardStage");
+      const inviteCard = document.getElementById("inviteCard");
+      const goldSeal = document.getElementById("goldSeal");
+      const tapPrompt = document.getElementById("tapPrompt");
+      const scrollHint = document.getElementById("scrollHint");
+      const locationSection = document.getElementById("locationSection");
+
+      const imgGoldSeal = document.getElementById("imgGoldSeal");
+      const imgIrisTopLeft = document.getElementById("imgIrisTopLeft");
+      const imgIrisBottomRight = document.getElementById("imgIrisBottomRight");
+
+      const entranceTopLeft = document.getElementById("entranceTopLeft");
+      const entranceBottomRight = document.getElementById("entranceBottomRight");
+      const swayTopLeft = document.getElementById("swayTopLeft");
+      const swayBottomRight = document.getElementById("swayBottomRight");
+      const parallaxTopLeft = document.getElementById("parallaxTopLeft");
+      const parallaxBottomRight = document.getElementById("parallaxBottomRight");
+
+      const lineKicker = document.getElementById("lineKicker");
+      const lineTitle = document.getElementById("lineTitle");
+      const lineMessage = document.getElementById("lineMessage");
+      const lineDateTime = document.getElementById("lineDateTime");
+      const lineAddress = document.getElementById("lineAddress");
+
+      const locationHeading = document.getElementById("locationHeading");
+      const mapsButton = document.getElementById("mapsButton");
+      const calendarButton = document.getElementById("calendarButton");
+
+      const bgMusic = document.getElementById("bgMusic");
+      const audioToggle = document.getElementById("audioToggle");
+      const iconMuted = document.getElementById("iconMuted");
+      const iconUnmuted = document.getElementById("iconUnmuted");
+
+      let isOpened = false;
+      let isMuted = true;
+      let parallaxActive = false;
+
+      // Helper to render text with optional line breaks safely
+      function setMultilineText(el, text) {
+        el.textContent = "";
+        const lines = String(text).split("\n");
+        lines.forEach((line, index) => {
+          if (index > 0) el.appendChild(document.createElement("br"));
+          el.appendChild(document.createTextNode(line));
+        });
+      }
+
+      // 1. Populate content & image sources from CONFIG
+      function applyConfig() {
+        paperBg.style.backgroundImage = `url("${CONFIG.images.paperBg}")`;
+        cardFabric.style.backgroundImage = `url("${CONFIG.images.cardPurple}")`;
+        imgGoldSeal.src = CONFIG.images.goldSeal;
+        imgIrisTopLeft.src = CONFIG.images.irisTopLeft;
+        imgIrisBottomRight.src = CONFIG.images.irisBottomRight;
+
+        setMultilineText(lineKicker, CONFIG.smallLine);
+        setMultilineText(lineTitle, CONFIG.eventName);
+        setMultilineText(lineMessage, CONFIG.shortMessage);
+        setMultilineText(lineDateTime, CONFIG.dateTimeText);
+        setMultilineText(lineAddress, CONFIG.address);
+
+        locationHeading.textContent = CONFIG.locationHeading;
+        mapsButton.href = CONFIG.googleMapsLink;
+
+        if (CONFIG.musicSrc) {
+          bgMusic.src = CONFIG.musicSrc;
+        }
+      }
+
+      // 2. Preload all 5 image files before showing the opening screen
+      function preloadImages(srcList) {
+        const promises = srcList.map(
+          (src) =>
+            new Promise((resolve) => {
+              const img = new Image();
+              img.onload = () => resolve({ src, ok: true });
+              img.onerror = () => resolve({ src, ok: false });
+              img.src = src;
+            })
+        );
+
+        // Safety timeout (4s) ensures screen still appears if a local file is missing
+        const timeout = new Promise((resolve) => setTimeout(resolve, 4000));
+        return Promise.race([Promise.all(promises), timeout]);
+      }
+
+      // 3. Calculate exact offset so the gold seal starts dead-center in the viewport
+      function updateSealCenterOffset() {
+        if (isOpened) return;
+        const stageRect = cardStage.getBoundingClientRect();
+        // Seal's resting anchor is (stageRect.left + stageRect.width / 2, stageRect.top)
+        const targetX = stageRect.left + stageRect.width / 2;
+        const targetY = stageRect.top;
+        const viewportCenterX = window.innerWidth / 2;
+        const viewportCenterY = window.innerHeight / 2;
+
+        const dx = viewportCenterX - targetX;
+        const dy = viewportCenterY - targetY;
+
+        goldSeal.style.setProperty("--seal-dx", `${dx}px`);
+        goldSeal.style.setProperty("--seal-dy", `${dy}px`);
+      }
+
+      // 4. Jump directly to final state (for prefers-reduced-motion)
+      function skipToFinalState() {
+        isOpened = true;
+        document.documentElement.classList.remove("is-locked");
+        document.body.classList.remove("is-locked");
+
+        tapPrompt.classList.add("is-dismissed");
+        goldSeal.classList.add("is-pinned");
+        inviteCard.classList.add("is-open");
+
+        entranceTopLeft.classList.add("is-entered");
+        entranceBottomRight.classList.add("is-entered");
+
+        [lineKicker, lineTitle, lineMessage, lineDateTime, lineAddress].forEach((el) => {
+          el.classList.add("is-visible");
+        });
+
+        scrollHint.classList.add("is-visible");
+        locationSection.classList.remove("is-hidden-before-open");
+        locationSection.classList.add("is-visible");
+        audioToggle.classList.add("is-visible");
+      }
+
+      // 5. Choreographed Opening Sequence
+      function startOpenSequence() {
+        if (isOpened) return;
+        isOpened = true;
+
+        // Start background music immediately on tap (satisfies mobile autoplay rules)
+        if (CONFIG.musicSrc) {
+          bgMusic.muted = false;
+          bgMusic.play().then(() => {
+            isMuted = false;
+            iconMuted.style.display = "none";
+            iconUnmuted.style.display = "block";
+            audioToggle.setAttribute("aria-label", "Mute background music");
+          }).catch(() => {
+            // Leave icon muted if file is missing or playback is blocked
+          });
+        }
+
+        // Dismiss "Tap to open"
+        tapPrompt.classList.remove("is-visible");
+        tapPrompt.classList.add("is-dismissed");
+
+        // Step 2: Seal lifts, rotates slightly, and glides to top-center of card; card slides up (~1s)
+        goldSeal.classList.remove("is-ready");
+        goldSeal.classList.add("is-gliding");
+        goldSeal.removeAttribute("role");
+        goldSeal.removeAttribute("tabindex");
+
+        inviteCard.classList.add("is-open");
+
+        setTimeout(() => {
+          goldSeal.classList.remove("is-gliding");
+          goldSeal.classList.add("is-pinned");
+        }, 1120);
+
+        // Step 3: Two iris images drift in from their corners, staggered by 0.3s
+        setTimeout(() => {
+          entranceTopLeft.classList.add("is-entered");
+        }, 650);
+
+        setTimeout(() => {
+          entranceBottomRight.classList.add("is-entered");
+        }, 950);
+
+        // Step 4: Text reveals line by line (0.3s apart), script title writes left-to-right
+        const textSequence = [
+          { el: lineKicker, delay: 1150 },
+          { el: lineTitle, delay: 1450 },
+          { el: lineMessage, delay: 1750 },
+          { el: lineDateTime, delay: 2050 },
+          { el: lineAddress, delay: 2350 }
+        ];
+
+        textSequence.forEach(({ el, delay }) => {
+          setTimeout(() => {
+            el.classList.add("is-visible");
+          }, delay);
+        });
+
+        // Step 5 & 6: Unlock scroll, start slow flower sway loop + parallax, enable Section 2
+        setTimeout(() => {
+          document.documentElement.classList.remove("is-locked");
+          document.body.classList.remove("is-locked");
+
+          swayTopLeft.classList.add("is-floating--tl");
+          swayBottomRight.classList.add("is-floating--br");
+
+          scrollHint.classList.add("is-visible");
+          locationSection.classList.remove("is-hidden-before-open");
+          audioToggle.classList.add("is-visible");
+
+          setupScrollReveal();
+          setupParallax();
+        }, 2650);
+      }
+
+      // 6. Scroll-triggered fade-in for Section 2 ("Join us at our home")
+      function setupScrollReveal() {
+        if (!("IntersectionObserver" in window)) {
+          locationSection.classList.add("is-visible");
+          return;
+        }
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                locationSection.classList.add("is-visible");
+                observer.disconnect();
+              }
+            });
+          },
+          { threshold: 0.18 }
+        );
+
+        observer.observe(locationSection);
+      }
+
+      // 7. Subtle GPU-only parallax on scroll & optional phone tilt (fails gracefully)
+      function setupParallax() {
+        if (prefersReducedMotion || parallaxActive) return;
+        parallaxActive = true;
+
+        let scrollY = window.scrollY || 0;
+        let tiltX = 0;
+        let tiltY = 0;
+        let ticking = false;
+
+        function renderParallax() {
+          ticking = false;
+          // Subtle opposing vertical shifts on scroll + gentle tilt offset
+          const tlX = (tiltX * 8).toFixed(2);
+          const tlY = (-scrollY * 0.06 + tiltY * 8).toFixed(2);
+
+          const brX = (-tiltX * 9).toFixed(2);
+          const brY = (-scrollY * 0.09 - tiltY * 9).toFixed(2);
+
+          parallaxTopLeft.style.transform = `translate3d(${tlX}px, ${tlY}px, 0)`;
+          parallaxBottomRight.style.transform = `translate3d(${brX}px, ${brY}px, 0)`;
+        }
+
+        function requestTick() {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(renderParallax);
+          }
+        }
+
+        window.addEventListener(
+          "scroll",
+          () => {
+            scrollY = window.scrollY || 0;
+            requestTick();
+          },
+          { passive: true }
+        );
+
+        // Optional phone tilt (silently ignored on desktop or if permission is denied)
+        try {
+          if (typeof window.DeviceOrientationEvent !== "undefined") {
+            window.addEventListener(
+              "deviceorientation",
+              (event) => {
+                if (event.gamma === null || event.beta === null) return;
+                // Clamp tilt angles between -20 and 20 degrees
+                const clampedGamma = Math.max(-20, Math.min(20, event.gamma));
+                const clampedBeta = Math.max(-20, Math.min(20, event.beta - 45));
+                tiltX = clampedGamma / 20;
+                tiltY = clampedBeta / 20;
+                requestTick();
+              },
+              { passive: true }
+            );
+          }
+        } catch (err) {
+          // Fail gracefully if device orientation is blocked
+        }
+      }
+
+      // 8. Build and download .ics file from CONFIG
+      function downloadCalendarFile() {
+        function formatICSDate(isoLocal) {
+          const clean = isoLocal.replace(/[-:]/g, "");
+          return clean.length === 15 ? clean : `${clean}00`;
+        }
+
+        function escapeICS(str) {
+          return String(str)
+            .replace(/\\/g, "\\\\")
+            .replace(/\n/g, "\\n")
+            .replace(/,/g, "\\,")
+            .replace(/;/g, "\\;");
+        }
+
+        const nowStamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+        const description = `${CONFIG.shortMessage}\\nMaps: ${CONFIG.googleMapsLink}`;
+
+        const icsContent = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//Digital Invitation//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VEVENT",
+          `UID:invite-${Date.now()}@invitation`,
+          `DTSTAMP:${nowStamp}`,
+          `DTSTART:${formatICSDate(CONFIG.calendar.start)}`,
+          `DTEND:${formatICSDate(CONFIG.calendar.end)}`,
+          `SUMMARY:${escapeICS(CONFIG.eventName)}`,
+          `DESCRIPTION:${escapeICS(description)}`,
+          `LOCATION:${escapeICS(CONFIG.address)}`,
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ].join("\r\n");
+
+        const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = CONFIG.calendar.filename || "invitation.ics";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+
+      // 9. Optional background music mute/unmute toggle
+      function toggleAudio() {
+        isMuted = !isMuted;
+        iconMuted.style.display = isMuted ? "block" : "none";
+        iconUnmuted.style.display = isMuted ? "none" : "block";
+        audioToggle.setAttribute(
+          "aria-label",
+          isMuted ? "Unmute background music" : "Mute background music"
+        );
+
+        if (!CONFIG.musicSrc) return;
+
+        if (isMuted) {
+          bgMusic.pause();
+        } else {
+          bgMusic.muted = false;
+          bgMusic.play().catch(() => {
+            // Browser blocked playback or placeholder file missing; fail gracefully
+          });
+        }
+      }
+
+      // 10. Initialize
+      async function init() {
+        applyConfig();
+
+        await preloadImages([
+          CONFIG.images.paperBg,
+          CONFIG.images.cardPurple,
+          CONFIG.images.goldSeal,
+          CONFIG.images.irisTopLeft,
+          CONFIG.images.irisBottomRight
+        ]);
+
+        // Hide loader
+        loaderScreen.classList.add("is-hidden");
+        setTimeout(() => {
+          loaderScreen.style.display = "none";
+        }, 500);
+
+        if (prefersReducedMotion) {
+          skipToFinalState();
+          return;
+        }
+
+        // Position seal in center of screen and reveal opening screen
+        updateSealCenterOffset();
+        window.addEventListener("resize", updateSealCenterOffset, { passive: true });
+
+        goldSeal.classList.add("is-ready");
+        tapPrompt.classList.add("is-visible");
+
+        // Trigger opening sequence on seal or prompt tap/keypress
+        goldSeal.addEventListener("click", startOpenSequence);
+        tapPrompt.addEventListener("click", startOpenSequence);
+        goldSeal.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            startOpenSequence();
+          }
+        });
+      }
+
+      calendarButton.addEventListener("click", downloadCalendarFile);
+      audioToggle.addEventListener("click", toggleAudio);
+
+      init();
+    })();
+  </script>
+</body>
+</html>
